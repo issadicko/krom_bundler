@@ -25,24 +25,15 @@ class SuperAppsCommand extends Command<int> {
   @override
   Future<int> run() async {
     final config = KromConfig();
-    if (config.remoteUrl == null || config.remoteUrl!.isEmpty) {
-      Logger.error('Remote URL not set.');
-      Logger.hint('Use "krom --set-remote=URL" to set the backend URL.');
-      return 1;
-    }
-    if (!config.isAuthenticated) {
-      Logger.error('Not authenticated.');
-      Logger.hint(
-          'Run "krom login --with-token" with a Personal Access Token.');
-      return 1;
-    }
+    final asJson = argResults!['json'] as bool;
+    if (config.requireBackend(announce: !asJson) == null) return 1;
 
     final client =
         BackendClient(baseUrl: config.remoteUrl!, token: config.authToken!);
     try {
       final apps = await client.listSuperApps();
 
-      if (argResults!['json'] as bool) {
+      if (asJson) {
         print(jsonEncode([
           for (final a in apps)
             {'id': a.id, 'name': a.name, 'status': a.status},

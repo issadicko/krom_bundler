@@ -32,17 +32,8 @@ class BindingsCommand extends Command<int> {
   @override
   Future<int> run() async {
     final config = KromConfig();
-    if (config.remoteUrl == null || config.remoteUrl!.isEmpty) {
-      Logger.error('Remote URL not set.');
-      Logger.hint('Use "krom --set-remote=URL" to set the backend URL.');
-      return 1;
-    }
-    if (!config.isAuthenticated) {
-      Logger.error('Not authenticated.');
-      Logger.hint(
-          'Run "krom login --with-token" with a Personal Access Token.');
-      return 1;
-    }
+    final asJson = argResults!['json'] as bool;
+    if (config.requireBackend(announce: !asJson) == null) return 1;
 
     final manifestPath = argResults!['manifest'] as String;
     if (!File(manifestPath).existsSync()) {
@@ -82,7 +73,7 @@ class BindingsCommand extends Command<int> {
       ProjectCache(manifest.projectDir)
           .recordBindings(appId: app.id, bindings: entries);
 
-      if (argResults!['json'] as bool) {
+      if (asJson) {
         print(jsonEncode({'appId': app.id, 'bindings': entries}));
         return 0;
       }

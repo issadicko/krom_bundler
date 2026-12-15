@@ -11,13 +11,32 @@ void main(List<String> arguments) async {
   final config = KromConfig();
   await config.load();
 
+  // --env <name> picks the environment for this run, wherever it sits.
+  try {
+    final picked = extractEnvOption(arguments);
+    arguments = picked.args;
+    config.select(picked.env ?? Platform.environment['KROM_ENV']);
+  } on FormatException catch (e) {
+    Logger.error(e.message);
+    exit(64);
+  }
+
   // Handle --set-remote globally
   for (var i = 0; i < arguments.length; i++) {
     if (arguments[i].startsWith('--set-remote=')) {
       final url = arguments[i].substring('--set-remote='.length);
-      config.setRemoteUrl(url);
+      final name = config.activeName ?? KromConfig.legacyEnvName;
+      if (!KromConfig.isValidName(name)) {
+        Logger.error('Invalid environment name "$name".');
+        exit(64);
+      }
+      final dropped = config.setRemoteUrl(url);
       await config.save();
-      Logger.success('Remote URL set to: $url');
+      Logger.success('Remote URL of "$name" set to: ${config.remoteUrl}');
+      if (dropped) {
+        Logger.warn('Its credentials were cleared: they belonged to the '
+            'previous URL.');
+      }
       exit(0);
     }
   }
@@ -49,11 +68,16 @@ void main(List<String> arguments) async {
         .addFlag('version', abbr: 'v', negatable: false, help: 'Print version')
     ..argParser
         .addFlag('verbose', negatable: false, help: 'Enable verbose output')
+    ..argParser.addOption('env',
+        valueHelp: 'name',
+        help: 'Backend environment for this command. Defaults to KROM_ENV, '
+            'then to the one set with "krom env use".')
     ..addCommand(InitCommand())
     ..addCommand(DepsCommand())
     ..addCommand(DevCommand())
     ..addCommand(BuildCommand())
     ..addCommand(BundleCommand())
+    ..addCommand(EnvCommand())
     ..addCommand(LoginCommand())
     ..addCommand(LogoutCommand())
     ..addCommand(WhoamiCommand())

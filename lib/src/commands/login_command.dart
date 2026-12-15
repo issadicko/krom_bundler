@@ -33,13 +33,8 @@ class LoginCommand extends Command<int> {
   @override
   Future<int> run() async {
     final config = KromConfig();
-    final remoteUrl = config.remoteUrl;
-
-    if (remoteUrl == null) {
-      Logger.error('Remote URL not set.');
-      Logger.hint('Use "krom --set-remote=URL" to set the backend URL.');
-      return 1;
-    }
+    if (config.requireBackend(needsAuth: false) == null) return 1;
+    final remoteUrl = config.remoteUrl!;
 
     final withToken = argResults!['with-token'] as bool;
     final tokenOpt = argResults!['token'] as String?;
@@ -94,7 +89,7 @@ class LoginCommand extends Command<int> {
       if (response.statusCode == 200) {
         config.setAccessToken(token);
         await config.save();
-        Logger.success('Token validated. You are now logged in!');
+        Logger.success('Token validated. Logged in on "${config.activeName}".');
         return 0;
       } else if (response.statusCode == 401 || response.statusCode == 403) {
         Logger.error('Token rejected (${response.statusCode}). '
@@ -165,7 +160,7 @@ class LoginCommand extends Command<int> {
         final token = data['token'] as String;
         config.setToken(token);
         await config.save();
-        Logger.success('Successfully logged in!');
+        Logger.success('Logged in on "${config.activeName}".');
         return 0;
       } else {
         Logger.error(

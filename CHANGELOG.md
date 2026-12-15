@@ -1,3 +1,33 @@
+## Non publié
+
+### Plusieurs environnements
+
+La CLI garde plusieurs backends, chacun avec ses identifiants, et un
+environnement par défaut :
+
+```sh
+krom env add preprod https://krom-preprod.example.com
+krom env add prod https://krom.example.com
+krom login --with-token --env prod
+krom env use preprod
+krom publish --env prod
+```
+
+Chaque commande qui parle au backend vise l'environnement de `--env <nom>`,
+sinon celui de `KROM_ENV`, sinon le défaut. Elle affiche son nom et son URL
+avant d'agir. `krom env list` liste les environnements et marque le défaut
+d'une `*`. `rename` garde les identifiants, `remove` refuse le défaut tant
+qu'il en reste d'autres.
+
+Un `~/.krom/config.json` d'avant devient l'environnement `default`, sans
+perdre le jeton. La CLI le réécrit au nouveau format à la première commande
+qui modifie la config. Une CLI plus ancienne ne lit plus ce format : il
+faudrait y refaire `krom --set-remote` puis `krom login`.
+
+Changer l'URL d'un environnement efface ses identifiants : la CLI enverrait
+sinon le jeton d'un backend à un autre. `krom --set-remote=URL` reste
+disponible et vise l'environnement actif.
+
 ## 0.9.1
 
 ### Le même `appId` sur tous les backends

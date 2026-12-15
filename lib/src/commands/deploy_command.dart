@@ -36,20 +36,9 @@ class DeployCommand extends Command<int> {
   @override
   Future<int> run() async {
     final config = KromConfig();
-    final remoteUrl = config.remoteUrl;
-    final token = config.authToken;
-
-    if (remoteUrl == null) {
-      Logger.error('Remote URL not set.');
-      Logger.hint('Use "krom --set-remote=URL" to set the backend URL.');
-      return 1;
-    }
-
-    if (token == null || token.isEmpty) {
-      Logger.error('Not authenticated.');
-      Logger.hint('Run "krom login --with-token" to authenticate.');
-      return 1;
-    }
+    if (config.requireBackend() == null) return 1;
+    final remoteUrl = config.remoteUrl!;
+    final token = config.authToken!;
 
     final appId = (argResults!['app-id'] as String?) ?? _manifestAppId();
     if (appId == null || appId.isEmpty) {

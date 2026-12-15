@@ -50,8 +50,12 @@ krom --help
 | `krom init` | Créer un projet de mini-app (templates disponibles) |
 | `krom dev` | Serveur de dev + hot reload + QR pour Krom Go |
 | `krom build` / `krom bundle` | Compiler / empaqueter la mini-app |
-| `krom login` / `krom logout` / `krom whoami` | Authentification backend |
+| `krom env` | Gérer les backends (préprod, prod…) et choisir celui par défaut |
+| `krom login` / `krom logout` / `krom whoami` | Authentification sur l'environnement actif |
 | `krom deploy` | Publier et déployer une version |
+
+Toute commande qui parle au backend accepte `--env <nom>`, ou lit `KROM_ENV`.
+Sans l'un ni l'autre, elle vise l'environnement par défaut.
 
 ## Développement
 

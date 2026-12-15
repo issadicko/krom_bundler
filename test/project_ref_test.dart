@@ -147,6 +147,7 @@ void main() {
         }
         final body = jsonDecode(req.body) as Map<String, dynamic>;
         expect(body['slug'], 'wallet');
+        expect(body.containsKey('id'), isFalse);
         return http.Response(
             jsonEncode({'id': _uuid, 'slug': 'wallet', 'name': 'Wallet'}), 201);
       }));
@@ -155,6 +156,58 @@ void main() {
       final app = await resolveProjectApp(
           client: client, manifest: ManifestRef.load(path));
       expect(app?.id, _uuid);
+      expect(ManifestRef.load(path).appId, _uuid);
+    });
+
+    test('creates under the manifest appId on a backend that lacks the app',
+        () async {
+      final posted = <Map<String, dynamic>>[];
+      final client = clientWith(MockClient((req) async {
+        if (req.method == 'POST') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          posted.add(body);
+          return http.Response(
+              jsonEncode({'id': body['id'], 'slug': 'wallet', 'name': 'W'}),
+              200);
+        }
+        if (req.url.path == '/api/v1/apps/$_otherUuid') {
+          return http.Response('not found', 404);
+        }
+        return http.Response(jsonEncode({'items': [], 'totalPages': 1}), 200);
+      }));
+      final path = writeManifest(
+          {'id': 'wallet', 'appId': _otherUuid, 'name': 'Wallet'});
+      final before = File(path).readAsStringSync();
+
+      final app = await resolveProjectApp(
+          client: client, manifest: ManifestRef.load(path));
+      expect(app?.id, _otherUuid);
+      expect(posted.single['id'], _otherUuid);
+      expect(File(path).readAsStringSync(), before, reason: 'not rewritten');
+    });
+
+    test('falls back to a new appId when the manifest one is taken', () async {
+      final posted = <Map<String, dynamic>>[];
+      final client = clientWith(MockClient((req) async {
+        if (req.method == 'POST') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          posted.add(body);
+          if (body['id'] != null) return http.Response('{}', 409);
+          return http.Response(
+              jsonEncode({'id': _uuid, 'slug': 'wallet', 'name': 'W'}), 200);
+        }
+        if (req.url.path == '/api/v1/apps/$_otherUuid') {
+          return http.Response('not found', 404);
+        }
+        return http.Response(jsonEncode({'items': [], 'totalPages': 1}), 200);
+      }));
+      final path = writeManifest(
+          {'id': 'wallet', 'appId': _otherUuid, 'name': 'Wallet'});
+
+      final app = await resolveProjectApp(
+          client: client, manifest: ManifestRef.load(path));
+      expect(app?.id, _uuid);
+      expect(posted.map((b) => b['id']), [_otherUuid, null]);
       expect(ManifestRef.load(path).appId, _uuid);
     });
 
@@ -174,14 +227,12 @@ void main() {
       expect(ManifestRef.load(path).appId, isNull);
     });
 
-    test('refuses an appId whose app has another slug (renamed id)',
-        () async {
+    test('refuses an appId whose app has another slug (renamed id)', () async {
       // The id was renamed while appId still points at "wallet": publishing
       // would send a "purse" package under the "wallet" slug, which the SDK
       // refuses to open.
       final client = clientWith(MockClient((req) async => http.Response(
-          jsonEncode({'id': _uuid, 'slug': 'wallet', 'name': 'Wallet'}),
-          200)));
+          jsonEncode({'id': _uuid, 'slug': 'wallet', 'name': 'Wallet'}), 200)));
       final path =
           writeManifest({'id': 'purse', 'appId': _uuid, 'name': 'Purse'});
 
@@ -223,8 +274,8 @@ void main() {
       expect(
         () => ensurePackageMatchesApp(
             wallet, zipWith({'id': 'victim-wallet', 'version': '1.0.0'})),
-        throwsA(isA<BackendException>().having(
-            (e) => e.message, 'message', contains('"victim-wallet"'))),
+        throwsA(isA<BackendException>()
+            .having((e) => e.message, 'message', contains('"victim-wallet"'))),
       );
     });
 

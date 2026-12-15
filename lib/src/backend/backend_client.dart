@@ -178,10 +178,13 @@ class BackendClient {
   }
 
   /// Creates an app. Throws [BackendException] on failure (e.g. 409 slug taken).
+  /// Creates an app. [id] asks for that appId instead of a generated one; a
+  /// backend older than this field ignores it.
   Future<BackendApp> createApp({
     required String name,
     required String slug,
     String? description,
+    String? id,
   }) async {
     final resp = await _http.post(
       Uri.parse('$baseUrl/api/v1/apps'),
@@ -191,6 +194,7 @@ class BackendClient {
         'slug': slug,
         if (description != null && description.isNotEmpty)
           'description': description,
+        if (id != null) 'id': id,
       }),
     );
     if (resp.statusCode != 200 && resp.statusCode != 201) {

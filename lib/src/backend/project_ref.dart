@@ -97,8 +97,9 @@ class ManifestRef {
 ///    differs from the slug it is served under.
 /// 2. When it is absent or stale — the backend answers 404 for unknown ids
 ///    AND for apps of other tenants — fall back to the slug: find (and with
-///    [createIfMissing], create) the app, then write the fresh UUID back into
-///    the manifest so the next run hits rule 1.
+///    [createIfMissing], create) the app, then write its UUID back into the
+///    manifest so the next run hits rule 1. A created app takes the manifest
+///    `appId` when the backend accepts it, and the manifest stays unchanged.
 ///
 /// Returns null only when the app doesn't exist and [createIfMissing] is
 /// false. Network/auth failures bubble up as [BackendException].
@@ -132,11 +133,7 @@ Future<BackendApp?> resolveProjectApp({
   BackendApp? app = bySlug;
   if (app == null) {
     if (!createIfMissing) return null;
-    app = await client.createApp(
-      name: manifest.name ?? slug,
-      slug: slug,
-      description: manifest.description,
-    );
+    app = await _createApp(client, manifest, slug, declared);
     Logger.success('Created app "$slug" on the backend (${app.id}).');
   }
 
@@ -145,6 +142,27 @@ Future<BackendApp?> resolveProjectApp({
     Logger.info('Wrote appId ${app.id} to ${manifest.path}.');
   }
   return app;
+}
+
+/// Creates the app under the manifest's appId, so the manifest stays the same
+/// on every backend. Falls back to a generated id when that one is taken.
+Future<BackendApp> _createApp(
+    BackendClient client, ManifestRef manifest, String slug, String? id) async {
+  Future<BackendApp> create(String? id) => client.createApp(
+        name: manifest.name ?? slug,
+        slug: slug,
+        description: manifest.description,
+        id: id,
+      );
+  if (id == null) return create(null);
+  try {
+    return await create(id);
+  } on BackendException catch (e) {
+    if (e.statusCode != 409) rethrow;
+    Logger.warn('appId $id is already used on this backend — creating '
+        '"$slug" under a new appId.');
+    return create(null);
+  }
 }
 
 /// Throws when the package [zipBytes] would not open once published to [app].

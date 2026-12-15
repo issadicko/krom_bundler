@@ -1,3 +1,20 @@
+## Non publié
+
+### Le même `appId` sur tous les backends
+
+Quand `krom publish`, `krom dev` ou `krom link --create` crée l'app sur un
+backend qui ne la connaît pas encore, la CLI demande l'`appId` du manifeste au
+lieu d'en recevoir un nouveau. Le `manifest.json` ne change donc plus entre
+préprod et prod.
+
+Il faut un backend qui accepte `id` à la création d'une app. Un backend plus
+ancien ignore ce champ et génère un id : la CLI écrit alors ce nouvel `appId`
+dans le manifeste, comme avant.
+
+Si l'`appId` est déjà pris sur le backend, la CLI le signale, crée l'app sous un
+nouvel id et l'écrit dans le manifeste. Une app qui existe déjà sous ce slug
+garde son id : la CLI s'y relie et réécrit `appId`, comme avant.
+
 ## 0.9.0
 
 ### Les workers
